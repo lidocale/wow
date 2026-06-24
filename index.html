@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <title>Foto su Maps Pro</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/piexifjs/1.0.6/piexif.min.js"></script>
+    <style>
+        body { font-family: sans-serif; text-align: center; padding: 20px; background: #f0f2f5; }
+        .container { background: white; padding: 20px; border-radius: 12px; max-width: 500px; margin: auto; }
+        input, button { margin: 10px 0; padding: 10px; width: 100%; box-sizing: border-box; }
+        #canvas { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Foto su Maps Pro</h1>
+    <input type="file" id="upload" accept="image/jpeg">
+    <button onclick="processa()">Elabora e Scarica</button>
+    <p id="status"></p>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+async function processa() {
+    const fileInput = document.getElementById('upload');
+    const status = document.getElementById('status');
+    if (!fileInput.files[0]) return alert("Seleziona una foto!");
+
+    status.innerText = "Elaborazione in corso...";
+    
+    const img = new Image();
+    img.src = URL.createObjectURL(fileInput.files[0]);
+    await img.decode();
+
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    
+    // 1. UPSCALE 2x
+    canvas.width = img.width * 2;
+    canvas.height = img.height * 2;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+    // 2. INIEZIONE METADATI (Simulazione Photo Sphere)
+    // Nota: piexif manipola gli EXIF. Per i metadati XMP di Google, 
+    // inseriamo i tag minimi richiesti per l'interpretazione 360
+    const exifObj = {
+        "0th": {},
+        "Exif": { 37500: "http://ns.google.com/photos/1.0/panorama/" }, // Riferimento base
+        "GPS": {},
+        "1st": {},
+        "thumbnail": null
+    };
+    
+    const jpegData = canvas.toDataURL("image/jpeg", 0.9);
+    const exifBinary = piexif.dump(exifObj);
+    const finalData = piexif.insert(exifBinary, jpegData);
+
+    // 3. DOWNLOAD AUTOMATICO
+    const link = document.createElement('a');
+    link.href = finalData;
+    link.download = "pronta_per_maps.jpg";
+    link.click();
+    
+    status.innerText = "Fatto! Foto scaricata.";
+}
+</script>
+</body>
+</html>
